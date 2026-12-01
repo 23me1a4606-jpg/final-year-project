@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}CI/CD Pipeline Security | RansomFed{% endblock %}
+{% block page_title %}CI/CD Pipeline Supply Chain Security{% endblock %}
+{% block page_subtitle %}6-Stage Cloud Pipeline Scanning &mdash; Source Code, Dependencies, Build, Security, Containers &amp; Deployment{% endblock %}
+
+{% block content %}
+<!-- Trigger New Scan -->
+<div class="glass-card mb-4">
+  <h6 class="fw-semibold text-white mb-3"><i class="bi bi-play-btn-fill text-info me-2"></i>Trigger Pipeline Security Scan (Simulated)</h6>
+  <form id="cicdForm" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small text-secondary">Pipeline Name</label>
+      <input type="text" id="ciPipeline" class="form-control" value="cloud-app-pipeline" />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small text-secondary">Repository</label>
+      <input type="text" id="ciRepo" class="form-control" value="github.com/org/cloud-app" />
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary">Branch</label>
+      <input type="text" id="ciBranch" class="form-control" value="main" />
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small text-secondary">Scenario</label>
+      <select id="ciScenario" class="form-select">
+        <option value="auto">Auto (Random)</option>
+        <option value="clean">Clean Pass</option>
+        <option value="vulnerable_deps">Vulnerable Deps</option>
+        <option value="supply_chain_attack">Supply Chain Attack</option>
+        <option value="container_cve">Container CVE</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-cyber w-100" id="ciScanBtn"><i class="bi bi-shield-check me-1"></i> Run Scan</button>
+    </div>
+  </form>
+</div>
+
+<!-- Pipeline History -->
+{% for p, stages in pipelines %}
+<div class="glass-card mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h6 class="fw-semibold text-white mb-0">{{ p.pipeline_name }}</h6>
+      <small class="text-secondary">{{ p.repository }} &middot; {{ p.branch }} &middot; <span class="font-mono">{{ p.commit_sha }}</span></small>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <span class="badge {% if p.overall_status == 'Passed' %}badge-benign{% elif p.overall_status == 'Warning' %}badge-suspicious{% else %}badge-ransomware{% endif %} px-3 py-2 fs-6">
+        {{ p.overall_status }}
+      </span>
+      <span class="badge badge-purple px-2">Risk: {{ p.risk_score }}</span>
+      {% if p.vulnerabilities_count > 0 %}
+      <span class="badge badge-ransomware px-2">{{ p.vulnerabilities_count }} Vuln(s)</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Pipeline Stage Visual -->
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    {% for s in stages %}
+    <div class="flex-fill p-2 rounded text-center border {% if s.status == 'Passed' %}border-success bg-success bg-opacity-10{% elif s.status == 'Warning' %}border-warning bg-warning bg-opacity-10{% elif s.status == 'Failed' %}border-danger bg-danger bg-opacity-10{% else %}border-secondary bg-secondary bg-opacity-10{% endif %}" style="min-width:120px;">
+      <div class="small fw-semibold {% if s.status == 'Passed' %}text-success{% elif s.status == 'Warning' %}text-warning{% elif s.status == 'Failed' %}text-danger{% else %}text-secondary{% endif %}">
+        {{ s.name }}
+      </div>
+      <div class="small text-muted">{{ s.status }} &middot; {{ s.duration_sec }}s</div>
+      {% if s.findings > 0 %}<span class="badge bg-danger bg-opacity-25 text-danger small mt-1">{{ s.findings }} findings</span>{% endif %}
+    </div>
+    {% if not loop.last %}<div class="d-flex align-items-center text-secondary">&rarr;</div>{% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="small text-secondary"><strong>Summary:</strong> {{ p.scan_summary }}</div>
+  <div class="small text-muted mt-1">Triggered by {{ p.trigger_user }} &middot; {{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('cicdForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('ciScanBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Scanning...';
+  try {
+    const res = await fetch('/api/cicd/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pipeline_name: document.getElementById('ciPipeline').value,
+        repository: document.getElementById('ciRepo').value,
+        branch: document.getElementById('ciBranch').value,
+        scenario: document.getElementById('ciScenario').value,
+      })
+    });
+    const data = await res.json();
+    showToast(`Pipeline scan complete: ${data.overall_status} (Risk ${data.risk_score})`, data.overall_status === 'Passed' ? 'success' : 'warning');
+    setTimeout(() => location.reload(), 1200);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-shield-check me-1"></i> Run Scan';
+  }
+});
+</script>
+{% endblock %}

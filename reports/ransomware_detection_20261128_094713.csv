@@ -1,0 +1,9 @@
+ID,Filename,Status,Risk,Confidence,Model
+8,sim_ransom_payload_310.enc,Ransomware,High,56.67%,Random Forest
+7,test_clean.txt,Benign,Low,100.0%,Random Forest
+5,crypto_locker_stub.exe,Ransomware,Critical,95.8%,Random Forest
+6,ci_deploy_helper.sh,Benign,Low,94.0%,Random Forest
+4,requirements_lock.json,Benign,Low,99.1%,Random Forest
+3,lockbit_sim_payload.enc,Ransomware,Critical,98.7%,Random Forest
+2,invoice_macro_dropper.ps1,Suspicious,Medium,89.2%,Random Forest
+1,build_artifact_v2.4.tar.gz,Benign,Low,96.4%,Random Forest

@@ -1,0 +1,57 @@
+name: RansomFed CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run application smoke test
+        run: |
+          python -c "
+          from app import create_app
+          app = create_app()
+          client = app.test_client()
+
+          # Test login page
+          r = client.get('/login')
+          assert r.status_code == 200, f'Login page failed: {r.status_code}'
+
+          # Test login flow
+          r = client.post('/login', data={'username': 'admin', 'password': 'Admin@123'}, follow_redirects=True)
+          assert r.status_code == 200
+
+          # Test dashboard API
+          r = client.get('/api/dashboard/stats')
+          assert r.status_code == 200
+
+          # Test models API
+          r = client.get('/api/models/metrics')
+          assert r.status_code == 200
+
+          # Test federated status API
+          r = client.get('/api/federated/status')
+          assert r.status_code == 200
+
+          # Test threat intel API
+          r = client.get('/api/threat-intel')
+          assert r.status_code == 200
+
+          print('All smoke tests passed!')
+          "

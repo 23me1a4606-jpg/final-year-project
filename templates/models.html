@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}AI/ML Performance | RansomFed{% endblock %}
+{% block page_title %}AI/ML &amp; Deep Learning Performance{% endblock %}
+{% block page_subtitle %}Evaluation Metrics across Random Forest, Decision Tree, SVM, XGBoost &amp; Neural Network{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="small text-secondary">Trained on standardized static behavioral feature vectors (10 features, 3 classes: Benign, Suspicious, Ransomware).</div>
+  <button class="btn btn-cyber btn-sm" id="retrainBtn" onclick="retrainModels()">
+    <i class="bi bi-arrow-repeat me-1"></i> Retrain All 5 Models
+  </button>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3">Model Accuracy, Precision, Recall &amp; F1 Score (%)</h6>
+      <canvas id="modelMetricsChart" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-2">Confusion Matrix (<span id="cmModelName">Active Model</span>)</h6>
+      <small class="text-secondary d-block mb-3">Rows: True (Benign / Suspicious / Ransomware) | Cols: Predicted</small>
+      <div id="cmContainer" class="table-responsive"></div>
+    </div>
+  </div>
+</div>
+
+<div class="glass-card">
+  <h6 class="fw-semibold text-white mb-3">Trained Model Comparison</h6>
+  <div class="table-responsive">
+    <table class="table table-cyber align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Model Name</th>
+          <th>Algorithm</th>
+          <th>Accuracy</th>
+          <th>Precision</th>
+          <th>Recall</th>
+          <th>F1 Score</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in metrics %}
+        <tr>
+          <td class="fw-semibold">{{ m.model_name }}</td>
+          <td class="text-secondary small">{{ m.algorithm }}</td>
+          <td class="text-info fw-semibold">{{ m.accuracy }}%</td>
+          <td>{{ m.precision }}%</td>
+          <td>{{ m.recall }}%</td>
+          <td>{{ m.f1_score }}%</td>
+          <td>
+            {% if m.is_active %}
+            <span class="badge badge-benign">Active</span>
+            {% else %}
+            <span class="badge bg-secondary bg-opacity-25 text-secondary">Standby</span>
+            {% endif %}
+          </td>
+          <td class="d-flex gap-2">
+            <button class="btn btn-outline-cyber btn-sm" onclick="showCM('{{ m.model_name }}', {{ m.confusion_matrix_json }})">Matrix</button>
+            {% if not m.is_active %}
+            <button class="btn btn-cyber btn-sm" onclick="activateModel('{{ m.model_name }}')">Activate</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const metricsData = {{ metrics | map(attribute='model_name') | list | tojson }};
+let rawModels = [];
+
+async function initModelsPage() {
+  const res = await fetch('/api/models/metrics');
+  rawModels = await res.json();
+
+  new Chart(document.getElementById('modelMetricsChart'), {
+    type: 'bar',
+    data: {
+      labels: rawModels.map(m => m.model_name),
+      datasets: [
+        { label: 'Accuracy', data: rawModels.map(m => m.accuracy), backgroundColor: 'rgba(139,92,246,0.8)', borderRadius: 6 },
+        { label: 'Precision', data: rawModels.map(m => m.precision), backgroundColor: 'rgba(6,182,212,0.8)', borderRadius: 6 },
+        { label: 'Recall', data: rawModels.map(m => m.recall), backgroundColor: 'rgba(16,185,129,0.8)', borderRadius: 6 },
+        { label: 'F1 Score', data: rawModels.map(m => m.f1_score), backgroundColor: 'rgba(245,158,11,0.8)', borderRadius: 6 }
+      ]
+    },
+    options: { scales: { y: { min: 60, max: 100 } } }
+  });
+
+  const active = rawModels.find(m => m.is_active) || rawModels[0];
+  if (active) showCM(active.model_name, active.confusion_matrix);
+}
+
+function showCM(name, cm) {
+  document.getElementById('cmModelName').textContent = name;
+  const labels = ['Benign', 'Suspicious', 'Ransomware'];
+  let html = '<table class="table table-bordered table-sm text-center small border-secondary mb-0"><thead><tr><th></th>';
+  labels.forEach(l => html += `<th class="text-secondary">${l}</th>`);
+  html += '</tr></thead><tbody>';
+  cm.forEach((row, i) => {
+    html += `<tr><th class="text-secondary">${labels[i]}</th>`;
+    row.forEach((val, j) => {
+      const cls = i === j ? 'bg-success bg-opacity-25 text-success fw-bold' : 'text-light';
+      html += `<td class="${cls}">${val}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('cmContainer').innerHTML = html;
+}
+
+async function activateModel(name) {
+  const res = await fetch('/api/models/activate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model_name: name })
+  });
+  if (res.ok) {
+    showToast(name + ' activated!', 'success');
+    setTimeout(() => location.reload(), 900);
+  }
+}
+
+async function retrainModels() {
+  const btn = document.getElementById('retrainBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Training...';
+  const res = await fetch('/api/models/retrain', { method: 'POST' });
+  if (res.ok) {
+    showToast('All 5 ML/DL models retrained!', 'success');
+    setTimeout(() => location.reload(), 1000);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initModelsPage);
+</script>
+{% endblock %}

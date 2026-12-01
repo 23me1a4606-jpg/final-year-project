@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Settings | RansomFed{% endblock %}
+{% block page_title %}Platform Settings{% endblock %}
+{% block page_subtitle %}Configure Detection Thresholds, Active Models &amp; Security Policies{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="glass-card">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-sliders text-info me-2"></i>Detection &amp; Pipeline Settings</h6>
+      <form id="settingsForm">
+        <div class="mb-3">
+          <label class="form-label small text-secondary">Active ML Classification Model</label>
+          <select id="setModel" class="form-select">
+            {% for m in models %}
+            <option value="{{ m.model_name }}" {% if settings.get('active_ml_model') == m.model_name %}selected{% endif %}>
+              {{ m.model_name }} ({{ m.accuracy }}%)
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-secondary">Entropy Alert Threshold (default: 7.0 / 8.0)</label>
+          <input type="number" id="setEntropy" class="form-control" step="0.1" min="4" max="8" value="{{ settings.get('entropy_threshold', '7.0') }}" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-secondary">CI/CD Pipeline Block Threshold (Risk Score)</label>
+          <input type="number" id="setCicdBlock" class="form-control" step="1" min="10" max="100" value="{{ settings.get('cicd_block_threshold', '80.0') }}" />
+        </div>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" id="setAutoAlert" {% if settings.get('auto_alert_on_ransomware') == 'true' %}checked{% endif %} />
+          <label class="form-check-label small text-light" for="setAutoAlert">Auto-generate Critical alert on Ransomware detection</label>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-secondary">Federated Learning Aggregation Method</label>
+          <select id="setFlAgg" class="form-select">
+            <option {% if settings.get('fl_aggregation_method') == 'FedAvg' %}selected{% endif %}>FedAvg</option>
+            <option {% if settings.get('fl_aggregation_method') == 'FedProx' %}selected{% endif %}>FedProx</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-cyber w-100"><i class="bi bi-check-circle me-1"></i> Save Settings</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="glass-card mb-3">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-info-circle text-purple me-2" style="color:#a855f7"></i>Platform Information</h6>
+      <div class="small text-secondary">
+        <div class="mb-1"><strong class="text-light">Platform:</strong> RansomFed Cybersecurity SOC v2.0</div>
+        <div class="mb-1"><strong class="text-light">Backend:</strong> Python 3.13 / Flask 3.1 / SQLAlchemy 2.x</div>
+        <div class="mb-1"><strong class="text-light">ML/DL Stack:</strong> scikit-learn, XGBoost, MLP Neural Network</div>
+        <div class="mb-1"><strong class="text-light">Federated Learning:</strong> FedAvg via SGDClassifier partitions (5 simulated nodes)</div>
+        <div class="mb-1"><strong class="text-light">Database:</strong> SQLite (ransomfed.db)</div>
+        <div class="mb-1"><strong class="text-light">Security:</strong> Werkzeug password hashing, session auth, RBAC (admin/analyst/viewer)</div>
+      </div>
+    </div>
+    <div class="glass-card">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-people text-info me-2"></i>Default User Accounts</h6>
+      <div class="table-responsive">
+        <table class="table table-cyber small mb-0">
+          <thead><tr><th>Username</th><th>Password</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td>admin</td><td class="font-mono">Admin@123</td><td><span class="badge badge-ransomware">Admin</span></td></tr>
+            <tr><td>analyst</td><td class="font-mono">Analyst@123</td><td><span class="badge badge-suspicious">Analyst</span></td></tr>
+            <tr><td>viewer</td><td class="font-mono">Viewer@123</td><td><span class="badge badge-benign">Viewer</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    active_ml_model: document.getElementById('setModel').value,
+    entropy_threshold: document.getElementById('setEntropy').value,
+    cicd_block_threshold: document.getElementById('setCicdBlock').value,
+    auto_alert_on_ransomware: document.getElementById('setAutoAlert').checked ? 'true' : 'false',
+    fl_aggregation_method: document.getElementById('setFlAgg').value,
+  };
+  const res = await fetch('/api/settings/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    showToast('Platform settings saved successfully.', 'success');
+  }
+});
+</script>
+{% endblock %}

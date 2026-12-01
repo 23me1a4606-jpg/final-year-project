@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Federated Learning | RansomFed{% endblock %}
+{% block page_title %}Federated Learning Module{% endblock %}
+{% block page_subtitle %}Privacy-Preserving Collaborative Threat Intelligence via FedAvg (No Raw Data Shared){% endblock %}
+
+{% block content %}
+<!-- FL Summary KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card">
+      <div class="kpi-label">Current Round</div>
+      <div class="kpi-value text-info" id="flRound">{{ latest.round_number if latest else 0 }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card">
+      <div class="kpi-label">Active Participants</div>
+      <div class="kpi-value text-white" id="flActiveClients">{{ clients|selectattr('status','equalto','Active')|list|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card">
+      <div class="kpi-label">Global Model Accuracy</div>
+      <div class="kpi-value text-success" id="flGlobalAcc">{{ latest.global_accuracy if latest else 0 }}%</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card">
+      <div class="kpi-label">Aggregation Method</div>
+      <div class="kpi-value text-purple" style="color:#c4b5fd;font-size:1.3rem;">FedAvg</div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <button class="btn btn-cyber" id="runRoundBtn" onclick="runFLRound()">
+    <i class="bi bi-play-circle me-1"></i> Run FedAvg Round
+  </button>
+  <button class="btn btn-outline-cyber" onclick="resetFL()">
+    <i class="bi bi-arrow-counterclockwise me-1"></i> Reset &amp; Reinitialize
+  </button>
+  <button class="btn btn-outline-cyber" onclick="refreshFL()">
+    <i class="bi bi-arrow-clockwise me-1"></i> Refresh Status
+  </button>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Participating Clients Table -->
+  <div class="col-lg-7">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-hdd-network text-info me-2"></i>Participating Client Organizations</h6>
+      <div class="table-responsive">
+        <table class="table table-cyber align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Organization</th>
+              <th>Region</th>
+              <th>Dataset Size</th>
+              <th>Local Accuracy</th>
+              <th>Loss</th>
+              <th>Status</th>
+              <th>Comms</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="flClientsBody">
+            {% for c in clients %}
+            <tr>
+              <td class="fw-semibold">{{ c.organization_name }}</td>
+              <td class="small text-secondary">{{ c.region }}</td>
+              <td>{{ c.dataset_size }}</td>
+              <td class="text-info">{{ c.local_accuracy }}%</td>
+              <td class="small">{{ c.local_loss }}</td>
+              <td>
+                <span class="badge {% if c.status == 'Active' %}badge-benign{% elif c.status == 'Syncing' %}badge-cyan{% else %}bg-secondary bg-opacity-25 text-secondary{% endif %}">
+                  {{ c.status }}
+                </span>
+              </td>
+              <td class="small text-secondary">{{ c.communication_status }}</td>
+              <td>
+                <button class="btn btn-outline-cyber btn-sm" onclick="toggleClient('{{ c.client_id }}')">
+                  {{ 'Pause' if c.status == 'Active' else 'Activate' }}
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- FL Performance Chart -->
+  <div class="col-lg-5">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-graph-up text-success me-2"></i>Training Round Performance</h6>
+      <canvas id="flRoundChart" height="260"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Training History Table -->
+<div class="glass-card">
+  <h6 class="fw-semibold text-white mb-3">FedAvg Round History</h6>
+  <div class="table-responsive">
+    <table class="table table-cyber align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Round</th>
+          <th>Clients</th>
+          <th>Global Accuracy</th>
+          <th>Avg Local Accuracy</th>
+          <th>Global Loss</th>
+          <th>Method</th>
+          <th>Duration</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="flHistoryBody">
+        {% for h in history %}
+        <tr>
+          <td class="fw-semibold">#{{ h.round_number }}</td>
+          <td>{{ h.participating_clients }}</td>
+          <td class="text-success fw-semibold">{{ h.global_accuracy }}%</td>
+          <td class="text-info">{{ h.avg_local_accuracy }}%</td>
+          <td>{{ h.global_loss }}</td>
+          <td class="small">{{ h.aggregation_method }}</td>
+          <td class="small text-secondary">{{ h.duration_ms }}ms</td>
+          <td><span class="badge badge-benign">{{ h.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function buildFLChart(history) {
+  const ctx = document.getElementById('flRoundChart');
+  if (!ctx) return;
+  if (window._flChart) window._flChart.destroy();
+  window._flChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: history.map(h => 'R' + h.round_number),
+      datasets: [
+        { label: 'Global Accuracy (%)', data: history.map(h => h.global_accuracy), borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.15)', fill: true, tension: 0.3 },
+        { label: 'Avg Local Accuracy (%)', data: history.map(h => h.avg_local_accuracy), borderColor: '#06b6d4', tension: 0.3 }
+      ]
+    },
+    options: { scales: { y: { min: 30, max: 100 } } }
+  });
+}
+
+async function refreshFL() {
+  const res = await fetch('/api/federated/status');
+  const data = await res.json();
+  buildFLChart(data.history);
+  if (data.history.length > 0) {
+    const last = data.history[data.history.length - 1];
+    document.getElementById('flRound').textContent = last.round_number;
+    document.getElementById('flGlobalAcc').textContent = last.global_accuracy + '%';
+  }
+  document.getElementById('flActiveClients').textContent = data.clients.filter(c => c.status === 'Active').length;
+}
+
+async function runFLRound() {
+  const btn = document.getElementById('runRoundBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Aggregating...';
+  try {
+    const res = await fetch('/api/federated/run-round', { method: 'POST' });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`Round #${data.round_number} complete! Global Accuracy: ${data.global_accuracy}%`, 'success');
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      showToast(data.error || 'FL round failed', 'danger');
+    }
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-play-circle me-1"></i> Run FedAvg Round';
+  }
+}
+
+async function toggleClient(clientId) {
+  await fetch('/api/federated/toggle-client', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: clientId })
+  });
+  location.reload();
+}
+
+async function resetFL() {
+  if (!confirm('Reset all FL state and reinitialize from scratch?')) return;
+  await fetch('/api/federated/reset', { method: 'POST' });
+  showToast('Federated Learning state reset.', 'info');
+  setTimeout(() => location.reload(), 1000);
+}
+
+document.addEventListener('DOMContentLoaded', refreshFL);
+</script>
+{% endblock %}

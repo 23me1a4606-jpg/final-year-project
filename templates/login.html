@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Login | RansomFed Cybersecurity Platform{% endblock %}
+{% block auth_content %}
+<div class="auth-page">
+  <div class="glass-card auth-card p-4">
+    <div class="text-center mb-4">
+      <div class="brand-icon mx-auto mb-3" style="width:52px;height:52px;font-size:1.5rem;">
+        <i class="bi bi-shield-lock-fill"></i>
+      </div>
+      <h4 class="fw-bold text-white mb-1">RansomFed SOC</h4>
+      <p class="text-secondary small mb-0">Federated Ransomware Detection &amp; CI/CD Security</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} py-2 small">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.login') }}">
+      <div class="mb-3">
+        <label class="form-label small text-secondary">Username or Email</label>
+        <input type="text" name="username" class="form-control" placeholder="admin@ransomfed.io" required />
+      </div>
+      <div class="mb-3">
+        <div class="d-flex justify-content-between">
+          <label class="form-label small text-secondary">Password</label>
+          <a href="{{ url_for('auth.forgot_password') }}" class="small text-info text-decoration-none">Forgot password?</a>
+        </div>
+        <input type="password" name="password" class="form-control" placeholder="••••••••" required />
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="remember" id="rememberMe" />
+        <label class="form-check-label small text-secondary" for="rememberMe">Keep session active</label>
+      </div>
+      <button type="submit" class="btn btn-cyber w-100 py-2 mb-3">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to SOC
+      </button>
+    </form>
+
+    <div class="p-2 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-25 small text-secondary mb-3">
+      <div class="fw-semibold text-light mb-1">Demo Credentials:</div>
+      <div>Admin: <code>admin</code> / <code>Admin@123</code></div>
+      <div>Analyst: <code>analyst</code> / <code>Analyst@123</code></div>
+    </div>
+
+    <div class="text-center small text-secondary">
+      New organization analyst? <a href="{{ url_for('auth.register') }}" class="text-info text-decoration-none fw-semibold">Create Account</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

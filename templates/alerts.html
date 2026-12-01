@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Alerts | RansomFed{% endblock %}
+{% block page_title %}Security Alerts &amp; Notifications{% endblock %}
+{% block page_subtitle %}Real-Time Threat, Pipeline &amp; Federated Learning Notifications{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex gap-2">
+    <span class="badge badge-ransomware px-2 py-1">Critical: {{ alerts|selectattr('severity','equalto','Critical')|list|length }}</span>
+    <span class="badge badge-suspicious px-2 py-1">High: {{ alerts|selectattr('severity','equalto','High')|list|length }}</span>
+    <span class="badge bg-warning bg-opacity-25 text-warning px-2 py-1">Medium: {{ alerts|selectattr('severity','equalto','Medium')|list|length }}</span>
+    <span class="badge badge-benign px-2 py-1">Low: {{ alerts|selectattr('severity','equalto','Low')|list|length }}</span>
+  </div>
+  <button class="btn btn-outline-cyber btn-sm" onclick="markAllRead()"><i class="bi bi-check-all me-1"></i> Mark All Read</button>
+</div>
+
+<div class="glass-card">
+  <div class="table-responsive">
+    <table class="table table-cyber align-middle mb-0">
+      <thead>
+        <tr>
+          <th></th>
+          <th>Alert</th>
+          <th>Severity</th>
+          <th>Category</th>
+          <th>Source</th>
+          <th>Timestamp</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in alerts %}
+        <tr class="{% if not a.is_read %}border-start border-3 {% if a.severity == 'Critical' %}border-danger{% elif a.severity == 'High' %}border-warning{% else %}border-info{% endif %}{% endif %}">
+          <td>
+            {% if not a.is_read %}<span class="pulse-dot"></span>{% else %}<i class="bi bi-check-circle text-muted"></i>{% endif %}
+          </td>
+          <td>
+            <div class="fw-semibold {% if not a.is_read %}text-white{% else %}text-secondary{% endif %}">{{ a.title }}</div>
+            <small class="text-muted">{{ a.message[:120] }}</small>
+          </td>
+          <td>
+            <span class="badge {% if a.severity == 'Critical' %}badge-ransomware{% elif a.severity == 'High' %}badge-suspicious{% elif a.severity == 'Medium' %}bg-warning bg-opacity-25 text-warning{% else %}badge-benign{% endif %}">
+              {{ a.severity }}
+            </span>
+          </td>
+          <td class="small">{{ a.category }}</td>
+          <td class="small text-secondary">{{ a.source }}</td>
+          <td class="small text-secondary">{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="d-flex gap-1">
+            {% if not a.is_read %}
+            <button class="btn btn-outline-cyber btn-sm" onclick="markRead({{ a.id }})"><i class="bi bi-check"></i></button>
+            {% endif %}
+            <button class="btn btn-outline-danger btn-sm" onclick="deleteAlert({{ a.id }})"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function markRead(id) {
+  await fetch(`/api/alerts/${id}/read`, { method: 'POST' });
+  location.reload();
+}
+async function markAllRead() {
+  await fetch('/api/alerts/read-all', { method: 'POST' });
+  location.reload();
+}
+async function deleteAlert(id) {
+  await fetch(`/api/alerts/${id}`, { method: 'DELETE' });
+  location.reload();
+}
+</script>
+{% endblock %}

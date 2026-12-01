@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Ransomware Detection | RansomFed{% endblock %}
+{% block page_title %}Ransomware Behavior Detection{% endblock %}
+{% block page_subtitle %}Safe Static Analysis, Shannon Entropy &amp; ML/DL Classification (Files are never executed){% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="glass-card h-100">
+      <h5 class="fw-semibold text-white mb-2"><i class="bi bi-cloud-upload text-info me-2"></i>Upload Artifact for Safe Static Scan</h5>
+      <p class="text-secondary small mb-3">Compute SHA-256 hash, entropy, suspicious API strings, and classify via trained ML model.</p>
+
+      <form id="uploadForm" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label small text-secondary">Select File (max 16 MB)</label>
+          <input type="file" name="file" id="fileInput" class="form-control" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-secondary">Classification Model</label>
+          <select name="model_name" id="modelSelect" class="form-select">
+            {% for m in models %}
+            <option value="{{ m.model_name }}" {% if m.model_name == active_model %}selected{% endif %}>
+              {{ m.model_name }} ({{ m.accuracy }}% Acc)
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-cyber w-100 py-2" id="scanBtn">
+          <i class="bi bi-shield-shaded me-1"></i> Analyze File Safely
+        </button>
+      </form>
+
+      <hr class="border-secondary border-opacity-25 my-3" />
+      <div class="small text-secondary mb-2 fw-semibold">Quick Safe Simulation Tests (In-Memory Synthetic Samples):</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-danger btn-sm" onclick="runSim('ransomware')"><i class="bi bi-bug me-1"></i>Test Ransomware Sample</button>
+        <button class="btn btn-outline-warning btn-sm" onclick="runSim('suspicious')"><i class="bi bi-exclamation-circle me-1"></i>Test Suspicious Script</button>
+        <button class="btn btn-outline-success btn-sm" onclick="runSim('benign')"><i class="bi bi-check-circle me-1"></i>Test Benign Config</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="glass-card h-100" id="resultCard">
+      <h5 class="fw-semibold text-white mb-3"><i class="bi bi-terminal text-purple me-2" style="color:#a855f7"></i>Analysis Result</h5>
+      <div id="resultPlaceholder" class="text-center py-5 text-secondary">
+        <i class="bi bi-radar fs-1 d-block mb-2 opacity-50"></i>
+        Upload a file or run a simulated sample to view real-time static &amp; ML classification results.
+      </div>
+      <div id="resultBody" class="d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="fw-bold text-white fs-5" id="resFilename">-</div>
+            <small class="text-secondary font-mono" id="resHash">-</small>
+          </div>
+          <span class="badge fs-6 px-3 py-2" id="resStatusBadge">-</span>
+        </div>
+        <div class="row g-2 mb-3 small">
+          <div class="col-6"><span class="text-secondary">Threat Type:</span> <span class="text-white fw-semibold" id="resThreatType">-</span></div>
+          <div class="col-6"><span class="text-secondary">Risk Level:</span> <span class="fw-semibold" id="resRiskLevel">-</span></div>
+          <div class="col-6"><span class="text-secondary">Confidence:</span> <span class="text-info fw-semibold" id="resConfidence">-</span>%</div>
+          <div class="col-6"><span class="text-secondary">Entropy:</span> <span class="text-white fw-semibold" id="resEntropy">-</span> / 8.0</div>
+          <div class="col-6"><span class="text-secondary">Model Used:</span> <span class="text-white" id="resModel">-</span></div>
+          <div class="col-6"><span class="text-secondary">Source:</span> <span class="badge badge-purple" id="resSource">-</span></div>
+        </div>
+        <div class="small text-secondary mb-1 fw-semibold">Static Behavioral Indicators:</div>
+        <ul class="small text-light mb-2" id="resIndicators"></ul>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <small class="text-muted" id="resTimestamp"></small>
+          <a href="#" id="resDetailLink" class="btn btn-outline-cyber btn-sm">Open Deep File Analysis</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Detections Table -->
+<div class="glass-card">
+  <h6 class="fw-semibold text-white mb-3">Recent Detection History</h6>
+  <div class="table-responsive">
+    <table class="table table-cyber align-middle mb-0">
+      <thead>
+        <tr>
+          <th>File Name</th>
+          <th>SHA-256 Hash</th>
+          <th>Status</th>
+          <th>Risk Level</th>
+          <th>Confidence</th>
+          <th>Model &amp; Source</th>
+          <th>Timestamp</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="recentTableBody">
+        {% for d in recent_detections %}
+        <tr>
+          <td class="fw-semibold">{{ d.uploaded_file.original_filename }}</td>
+          <td class="font-mono small text-secondary">{{ d.uploaded_file.sha256_hash[:18] }}...</td>
+          <td>
+            <span class="badge {% if d.status == 'Ransomware' %}badge-ransomware{% elif d.status == 'Suspicious' %}badge-suspicious{% else %}badge-benign{% endif %}">
+              {{ d.status }}
+            </span>
+          </td>
+          <td>{{ d.risk_level }}</td>
+          <td>{{ d.confidence_score }}%</td>
+          <td class="small">{{ d.model_used }} <span class="text-secondary">({{ d.prediction_source }})</span></td>
+          <td class="small text-secondary">{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><a href="{{ url_for('pages.file_analysis', file_id=d.file_id) }}" class="btn btn-outline-cyber btn-sm">Inspect</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function renderResult(data) {
+  document.getElementById('resultPlaceholder').classList.add('d-none');
+  document.getElementById('resultBody').classList.remove('d-none');
+
+  document.getElementById('resFilename').textContent = data.filename;
+  document.getElementById('resHash').textContent = 'SHA-256: ' + data.sha256_hash;
+  document.getElementById('resThreatType').textContent = data.threat_type;
+  document.getElementById('resRiskLevel').textContent = data.risk_level;
+  document.getElementById('resConfidence').textContent = data.confidence_score;
+  document.getElementById('resEntropy').textContent = data.entropy;
+  document.getElementById('resModel').textContent = data.model_used;
+  document.getElementById('resSource').textContent = data.prediction_source;
+  document.getElementById('resTimestamp').textContent = 'Analyzed: ' + data.timestamp;
+  document.getElementById('resDetailLink').href = '/analysis/' + data.file_id;
+
+  const badge = document.getElementById('resStatusBadge');
+  badge.textContent = data.status;
+  badge.className = 'badge fs-6 px-3 py-2 ' + (data.status === 'Ransomware' ? 'badge-ransomware' : (data.status === 'Suspicious' ? 'badge-suspicious' : 'badge-benign'));
+
+  const ul = document.getElementById('resIndicators');
+  ul.innerHTML = '';
+  (data.indicators || []).forEach(ind => {
+    const li = document.createElement('li');
+    li.textContent = ind;
+    ul.appendChild(li);
+  });
+}
+
+document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const formData = new FormData(e.target);
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Analyzing...';
+  try {
+    const res = await fetch('/api/detection/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    renderResult(data);
+    showToast('File analyzed: ' + data.status, data.status === 'Ransomware' ? 'danger' : 'success');
+    setTimeout(() => location.reload(), 1600);
+  } catch (err) {
+    showToast(err.message, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-shield-shaded me-1"></i> Analyze File Safely';
+  }
+});
+
+async function runSim(sampleType) {
+  const modelName = document.getElementById('modelSelect').value;
+  const res = await fetch('/api/detection/simulate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sample_type: sampleType, model_name: modelName })
+  });
+  const data = await res.json();
+  renderResult(data);
+  showToast('Simulated sample classified as ' + data.status, data.status === 'Ransomware' ? 'danger' : 'info');
+}
+</script>
+{% endblock %}

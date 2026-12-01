@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | RansomFed{% endblock %}
+{% block page_title %}Main Security Dashboard{% endblock %}
+{% block page_subtitle %}Real-time Ransomware Detection, Federated Learning &amp; CI/CD Supply Chain Status{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge badge-purple px-3 py-2"><i class="bi bi-cpu me-1"></i> Active Model: <span id="kpiActiveModel">-</span></span>
+    <span class="badge badge-cyan px-3 py-2"><i class="bi bi-diagram-3 me-1"></i> FL Global Acc: <span id="kpiFlAcc">-</span>%</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('pages.detection') }}" class="btn btn-cyber btn-sm"><i class="bi bi-upload me-1"></i> Scan File</a>
+    <button class="btn btn-outline-cyber btn-sm" onclick="loadDashboard()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+  </div>
+</div>
+
+<!-- 8 KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Total Files Monitored</div>
+          <div class="kpi-value text-white mt-1" id="kpiTotalFiles">0</div>
+        </div>
+        <div class="kpi-icon bg-primary bg-opacity-25 text-info"><i class="bi bi-files"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Total Threats Detected</div>
+          <div class="kpi-value text-warning mt-1" id="kpiTotalThreats">0</div>
+        </div>
+        <div class="kpi-icon bg-warning bg-opacity-25 text-warning"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Ransomware Attacks</div>
+          <div class="kpi-value text-danger mt-1" id="kpiRansomware">0</div>
+        </div>
+        <div class="kpi-icon bg-danger bg-opacity-25 text-danger"><i class="bi bi-bug-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Safe Files</div>
+          <div class="kpi-value text-success mt-1" id="kpiSafeFiles">0</div>
+        </div>
+        <div class="kpi-icon bg-success bg-opacity-25 text-success"><i class="bi bi-shield-check"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Suspicious Activities</div>
+          <div class="kpi-value text-amber mt-1" style="color:#fbbf24" id="kpiSuspicious">0</div>
+        </div>
+        <div class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-eye-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">FL Participants</div>
+          <div class="kpi-value text-info mt-1" id="kpiFlNodes">0</div>
+        </div>
+        <div class="kpi-icon bg-info bg-opacity-25 text-info"><i class="bi bi-hdd-network-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">CI/CD Security Status</div>
+          <div class="kpi-value mt-1" id="kpiCicdStatus">-</div>
+        </div>
+        <div class="kpi-icon bg-primary bg-opacity-25 text-primary"><i class="bi bi-git"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="glass-card kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Detection Accuracy</div>
+          <div class="kpi-value text-white mt-1"><span id="kpiAccuracy">0</span>%</div>
+        </div>
+        <div class="kpi-icon bg-purple bg-opacity-25 text-light" style="background:rgba(139,92,246,0.25);color:#c4b5fd;"><i class="bi bi-bullseye"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-bar-chart-fill text-info me-2"></i>Ransomware Detection Statistics</h6>
+      <canvas id="detectionStatsChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-pie-chart-fill text-purple me-2" style="color:#a855f7"></i>Threat Classification</h6>
+      <canvas id="classificationPieChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-shield-exclamation text-danger me-2"></i>Attack Severity Analysis</h6>
+      <canvas id="severityChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-activity text-success me-2"></i>Daily Security Activity (7d)</h6>
+      <canvas id="dailyActivityChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-diagram-3 text-info me-2"></i>Federated Learning Performance</h6>
+      <canvas id="flPerformanceChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-git text-warning me-2"></i>CI/CD Pipeline Risk Monitoring</h6>
+      <canvas id="cicdChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let charts = {};
+
+function upsertChart(id, config) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id);
+  if (ctx) charts[id] = new Chart(ctx, config);
+}
+
+async function loadDashboard() {
+  const res = await fetch('/api/dashboard/stats');
+  const data = await res.json();
+  const k = data.kpis;
+
+  document.getElementById('kpiTotalFiles').textContent = k.total_files;
+  document.getElementById('kpiTotalThreats').textContent = k.total_threats;
+  document.getElementById('kpiRansomware').textContent = k.ransomware_detected;
+  document.getElementById('kpiSafeFiles').textContent = k.safe_files;
+  document.getElementById('kpiSuspicious').textContent = k.suspicious_activities;
+  document.getElementById('kpiFlNodes').textContent = k.fl_participants;
+  document.getElementById('kpiAccuracy').textContent = k.detection_accuracy;
+  document.getElementById('kpiActiveModel').textContent = k.active_model;
+  document.getElementById('kpiFlAcc').textContent = k.fl_global_accuracy;
+
+  const cicdEl = document.getElementById('kpiCicdStatus');
+  cicdEl.textContent = k.cicd_status;
+  cicdEl.className = 'kpi-value mt-1 ' + (k.cicd_status === 'Healthy' ? 'text-success' : (k.cicd_status === 'Warning' ? 'text-warning' : 'text-danger'));
+
+  const c = data.charts;
+
+  upsertChart('detectionStatsChart', {
+    type: 'bar',
+    data: {
+      labels: c.classification.labels,
+      datasets: [{
+        label: 'Files Count',
+        data: c.classification.data,
+        backgroundColor: ['rgba(16,185,129,0.7)', 'rgba(245,158,11,0.7)', 'rgba(244,63,94,0.75)'],
+        borderRadius: 8
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  upsertChart('classificationPieChart', {
+    type: 'doughnut',
+    data: {
+      labels: c.classification.labels,
+      datasets: [{
+        data: c.classification.data,
+        backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+        borderWidth: 0
+      }]
+    },
+    options: { cutout: '62%' }
+  });
+
+  upsertChart('severityChart', {
+    type: 'polarArea',
+    data: {
+      labels: c.severity.labels,
+      datasets: [{
+        data: c.severity.data,
+        backgroundColor: ['rgba(244,63,94,0.75)', 'rgba(249,115,22,0.75)', 'rgba(245,158,11,0.75)', 'rgba(16,185,129,0.7)']
+      }]
+    }
+  });
+
+  upsertChart('dailyActivityChart', {
+    type: 'line',
+    data: {
+      labels: c.daily_activity.labels,
+      datasets: [
+        { label: 'Benign', data: c.daily_activity.benign, borderColor: '#10b981', tension: 0.35 },
+        { label: 'Suspicious', data: c.daily_activity.suspicious, borderColor: '#f59e0b', tension: 0.35 },
+        { label: 'Ransomware', data: c.daily_activity.ransomware, borderColor: '#f43f5e', tension: 0.35 }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true } } }
+  });
+
+  upsertChart('flPerformanceChart', {
+    type: 'line',
+    data: {
+      labels: c.federated.labels,
+      datasets: [
+        { label: 'Global Accuracy (%)', data: c.federated.global_acc, borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.18)', fill: true, tension: 0.3 },
+        { label: 'Avg Local Accuracy (%)', data: c.federated.avg_local_acc, borderColor: '#06b6d4', tension: 0.3 }
+      ]
+    },
+    options: { scales: { y: { min: 50, max: 100 } } }
+  });
+
+  upsertChart('cicdChart', {
+    type: 'bar',
+    data: {
+      labels: c.cicd.labels,
+      datasets: [
+        { label: 'Risk Score', data: c.cicd.risk_scores, backgroundColor: 'rgba(139,92,246,0.75)', borderRadius: 6 },
+        { label: 'Vulnerabilities', data: c.cicd.vulns, backgroundColor: 'rgba(6,182,212,0.75)', borderRadius: 6 }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true } } }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+{% endblock %}

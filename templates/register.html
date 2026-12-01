@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Register | RansomFed Cybersecurity Platform{% endblock %}
+{% block auth_content %}
+<div class="auth-page">
+  <div class="glass-card auth-card p-4" style="max-width: 490px;">
+    <div class="text-center mb-3">
+      <div class="brand-icon mx-auto mb-2"><i class="bi bi-person-plus-fill"></i></div>
+      <h4 class="fw-bold text-white mb-1">Register Analyst Account</h4>
+      <p class="text-secondary small">Join the Federated Threat Intelligence Network</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} py-2 small">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      <div class="row g-2 mb-2">
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Username</label>
+          <input type="text" name="username" class="form-control" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Full Name</label>
+          <input type="text" name="full_name" class="form-control" required />
+        </div>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small text-secondary">Email Address</label>
+        <input type="email" name="email" class="form-control" required />
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-7">
+          <label class="form-label small text-secondary">Organization</label>
+          <input type="text" name="organization" class="form-control" value="CloudOps SOC" />
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small text-secondary">Role</label>
+          <select name="role" class="form-select">
+            <option value="analyst">Security Analyst</option>
+            <option value="viewer">Auditor / Viewer</option>
+          </select>
+        </div>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Password</label>
+          <input type="password" name="password" class="form-control" minlength="6" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Confirm Password</label>
+          <input type="password" name="confirm_password" class="form-control" minlength="6" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-cyber w-100 py-2 mb-3">Create Account</button>
+    </form>
+
+    <div class="text-center small text-secondary">
+      Already registered? <a href="{{ url_for('auth.login') }}" class="text-info text-decoration-none fw-semibold">Sign In</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

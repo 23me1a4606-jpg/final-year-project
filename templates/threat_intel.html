@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Threat Intelligence | RansomFed{% endblock %}
+{% block page_title %}Threat Intelligence Sharing{% endblock %}
+{% block page_subtitle %}Collaborative Federated IOC Feed &mdash; Cross-Organization Threat Hash Database{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <!-- Share New Indicator -->
+  <div class="col-lg-5">
+    <div class="glass-card h-100">
+      <h6 class="fw-semibold text-white mb-3"><i class="bi bi-share text-info me-2"></i>Share Threat Indicator</h6>
+      <form id="shareForm">
+        <div class="mb-2">
+          <label class="form-label small text-secondary">Indicator Hash (SHA-256 / MD5)</label>
+          <input type="text" id="tiHash" class="form-control font-mono" placeholder="e.g. 9f86d081884c7d659a2feaa0c55ad015..." required />
+        </div>
+        <div class="mb-2">
+          <label class="form-label small text-secondary">Threat Name</label>
+          <input type="text" id="tiName" class="form-control" placeholder="e.g. LockBit 3.0 CI/CD Dropper" required />
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary">Classification</label>
+            <select id="tiClass" class="form-select">
+              <option>Ransomware</option>
+              <option>Supply Chain</option>
+              <option>Trojan</option>
+              <option>Suspicious</option>
+              <option>Phishing</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary">Severity</label>
+            <select id="tiSev" class="form-select">
+              <option>Critical</option>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label small text-secondary">Source Organization</label>
+            <input type="text" id="tiOrg" class="form-control" value="{{ current_user.organization }}" />
+          </div>
+          <div class="col-5">
+            <label class="form-label small text-secondary">Confidence (%)</label>
+            <input type="number" id="tiConf" class="form-control" value="90" min="0" max="100" />
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-secondary">Description</label>
+          <textarea id="tiDesc" class="form-control" rows="2"></textarea>
+        </div>
+        <button type="submit" class="btn btn-cyber w-100"><i class="bi bi-broadcast me-1"></i> Share Across Federated Network</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Search & Filter -->
+  <div class="col-lg-7">
+    <div class="glass-card h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-semibold text-white mb-0"><i class="bi bi-globe2 text-purple me-2" style="color:#a855f7"></i>Shared Threat Intelligence Feed</h6>
+        <div class="d-flex gap-2">
+          <input type="text" id="tiSearchQ" class="form-control form-control-sm" placeholder="Search hash, name, org..." style="width: 180px;" />
+          <select id="tiFilterSev" class="form-select form-select-sm" style="width: 110px;">
+            <option value="All">All Severity</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <button class="btn btn-outline-cyber btn-sm" onclick="searchTI()"><i class="bi bi-search"></i></button>
+        </div>
+      </div>
+      <div class="table-responsive" style="max-height: 450px; overflow-y: auto;">
+        <table class="table table-cyber align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Threat Name</th>
+              <th>Hash</th>
+              <th>Class</th>
+              <th>Severity</th>
+              <th>Source Org</th>
+              <th>Confidence</th>
+              <th>Shared</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tiTableBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function searchTI() {
+  const q = document.getElementById('tiSearchQ').value;
+  const sev = document.getElementById('tiFilterSev').value;
+  const res = await fetch(`/api/threat-intel?q=${encodeURIComponent(q)}&severity=${encodeURIComponent(sev)}`);
+  const items = await res.json();
+  const tbody = document.getElementById('tiTableBody');
+  tbody.innerHTML = '';
+  items.forEach(i => {
+    const sevCls = i.severity === 'Critical' ? 'badge-ransomware' : (i.severity === 'High' ? 'badge-suspicious' : 'badge-benign');
+    tbody.innerHTML += `<tr>
+      <td class="fw-semibold">${i.threat_name}</td>
+      <td class="font-mono small text-secondary">${i.indicator_hash.substring(0,16)}...</td>
+      <td><span class="badge badge-purple">${i.classification}</span></td>
+      <td><span class="badge ${sevCls}">${i.severity}</span></td>
+      <td class="small">${i.source_org}</td>
+      <td class="text-info">${i.confidence}%</td>
+      <td class="small text-secondary">${i.created_at}</td>
+      <td><button class="btn btn-outline-danger btn-sm" onclick="deleteTI(${i.id})"><i class="bi bi-trash"></i></button></td>
+    </tr>`;
+  });
+}
+
+document.getElementById('shareForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    indicator_hash: document.getElementById('tiHash').value,
+    threat_name: document.getElementById('tiName').value,
+    classification: document.getElementById('tiClass').value,
+    severity: document.getElementById('tiSev').value,
+    source_org: document.getElementById('tiOrg').value,
+    confidence: parseFloat(document.getElementById('tiConf').value),
+    description: document.getElementById('tiDesc').value,
+  };
+  const res = await fetch('/api/threat-intel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    showToast('Threat indicator shared across federated network.', 'success');
+    document.getElementById('shareForm').reset();
+    searchTI();
+  }
+});
+
+async function deleteTI(id) {
+  await fetch(`/api/threat-intel/${id}`, { method: 'DELETE' });
+  searchTI();
+}
+
+document.addEventListener('DOMContentLoaded', searchTI);
+</script>
+{% endblock %}
